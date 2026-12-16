@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b0f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="姿势相机">
+  <title>姿势相机 · 拍照姿势线稿叠加</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+  <div id="stage" class="stage">
+    <img id="lineart" class="lineart" alt="姿势线稿" draggable="false">
+
+    <div id="empty" class="empty">
+      <div class="empty-card">
+        <div class="empty-icon">✌</div>
+        <p class="empty-title">点下方「线稿」选一张姿势参考</p>
+        <p class="empty-sub">选好后，线稿会半透明地叠在取景画面上</p>
+      </div>
+    </div>
+
+    <div id="hint" class="hint" role="status"></div>
+
+    <div class="topbar">
+      <button id="btn-retry-camera" class="ghost-btn" hidden>重试相机</button>
+    </div>
+
+    <div class="bottombar">
+      <button id="btn-presets" class="bar-btn">
+        <span class="bar-ico">▦</span>
+        <span>线稿</span>
+      </button>
+      <button id="btn-adjust" class="bar-btn">
+        <span class="bar-ico">◐</span>
+        <span>调整</span>
+      </button>
+      <button id="btn-shot" class="shutter" aria-label="拍照" disabled>
+        <span class="shutter-ring"></span>
+      </button>
+      <button id="btn-flip" class="bar-btn">
+        <span class="bar-ico">⟲</span>
+        <span>翻转</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 线稿选择面板 -->
+  <div id="sheet" class="sheet">
+    <div id="sheet-mask" class="sheet-mask"></div>
+    <div class="sheet-panel">
+      <div class="sheet-head">
+        <h2>选择姿势线稿</h2>
+        <button id="sheet-close" class="close-btn" aria-label="关闭">×</button>
+      </div>
+      <div id="preset-grid" class="preset-grid"></div>
+      <div class="sheet-foot">
+        <button id="btn-add" class="primary-btn">＋ 从相册添加线稿</button>
+        <input id="file-input" type="file" accept="image/*" hidden>
+      </div>
+    </div>
+  </div>
+
+  <!-- 调整面板 -->
+  <div id="adjust" class="adjust">
+    <div id="adjust-mask" class="sheet-mask"></div>
+    <div class="adjust-panel">
+      <div class="sheet-head">
+        <h2>调整线稿</h2>
+        <button id="adjust-close" class="close-btn" aria-label="关闭">×</button>
+      </div>
+      <div class="slider-wrap">
+        <label for="opacity">透明度</label>
+        <input id="opacity" type="range" min="20" max="100" step="1" value="75">
+      </div>
+      <div class="adjust-row">
+        <button id="btn-invert" class="toggle-btn">反色（深色线稿点亮色）</button>
+        <button id="btn-reset" class="toggle-btn">复位到手势默认</button>
+      </div>
+      <p class="adjust-tip">在取景画面上：双指缩放、单指拖动；两指旋转未支持</p>
+    </div>
+  </div>
+
+  <!-- 拍照结果 -->
+  <div id="shot-wrap" class="shot-wrap">
+    <img id="shot-img" alt="拍摄结果">
+    <div class="shot-actions">
+      <button id="btn-reshoot" class="ghost-btn">重拍</button>
+      <button id="btn-save" class="primary-btn">保存到相册/下载</button>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

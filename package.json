@@ -1,0 +1,13 @@
+{
+  "name": "pose-cam-pwa",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "serve": "node tools/serve.mjs",
+    "unit": "node tools/unit.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.53.0"
+  }
+}
