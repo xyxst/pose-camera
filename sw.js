@@ -2,7 +2,7 @@
 // 策略：
 // - 页面/JS/CSS/JSON 走「网络优先，成功就用最新并更新缓存」，避免部署新版后手机还拿到旧代码；
 // - 图片等静态资源走「缓存优先」，二次打开更快。
-const VERSION = 'posecam-shell-v2';
+const VERSION = 'posecam-shell-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -15,6 +15,7 @@ const ASSETS = [
   './js/store.js',
   './js/sampleLibrary.js',
   './samples/manifest.json',
+  './samples/pose-user.png',
   './samples/pose-01.png',
   './samples/pose-02.png',
   './samples/pose-03.png',
