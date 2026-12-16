@@ -12,16 +12,19 @@ const stage = $('#stage');
 const lineartEl = $('#lineart');
 const emptyEl = $('#empty');
 const hintEl = $('#hint');
+const chipEl = $('#lineart-chip');
 
 let presets = listPresets();     // 用户导入的线稿
 let samples = [];                // 内置示例
 let settings = getSettings();
 let overlay = null;              // { imgW, imgH, src }
+let currentPresetId = null;      // 当前叠加的线稿 id（用于高亮）
 let t = null;                    // 当前变换
 let view = { w: 0, h: 0 };
 let captureMode = false;
 let toastTimer = null;
 let cameraReady = false;
+let lastShotData = null;
 
 /* ---------- 小工具 ---------- */
 function toast(msg, ms = 1800) {
@@ -58,28 +61,39 @@ function paintLineart() {
 }
 
 /* ---------- 线稿叠加 ---------- */
-function setOverlay(src, imgW, imgH) {
+function setOverlay(src, imgW, imgH, preset) {
   overlay = { src, imgW, imgH };
+  currentPresetId = preset ? preset.id : null;
   lineartEl.src = src;
   t = defaultTransform(imgW, imgH, view.w, view.h);
   paintLineart();
   emptyEl.classList.remove('show');
+  if (preset) {
+    chipEl.textContent = preset.name;
+    chipEl.classList.remove('hidden');
+  } else {
+    chipEl.classList.add('hidden');
+  }
+  renderStrip();
 }
 
 function clearOverlay() {
   overlay = null;
   t = null;
+  currentPresetId = null;
   lineartEl.removeAttribute('src');
   lineartEl.style.display = 'none';
   emptyEl.classList.add('show');
+  chipEl.classList.add('hidden');
   setActiveId(null);
+  renderStrip();
 }
 
 function loadPreset(p, fromUser) {
   if (fromUser) setActiveId(p.id);
   else setActiveId(null);
   saveSettings({ position: getFacing() });
-  setOverlay(p.src, p.w, p.h);
+  setOverlay(p.src, p.w, p.h, p);
 }
 
 /* ---------- 手势：单指拖动 + 双指缩放 ---------- */
@@ -88,7 +102,7 @@ let gesture = null;
 
 stage.addEventListener('pointerdown', (e) => {
   if (captureMode || !overlay) return;
-  if (e.target.closest && e.target.closest('button, .sheet, .slider-wrap')) return;
+  if (e.target.closest && e.target.closest('button, .sheet, .slider-wrap, .sheet-panel')) return;
   try { stage.setPointerCapture(e.pointerId); } catch { /* 合成事件或无指针捕获能力时忽略 */ }
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pointers.size === 1) {
@@ -139,9 +153,10 @@ function endPointer(e) {
 stage.addEventListener('pointerup', endPointer);
 stage.addEventListener('pointercancel', endPointer);
 
-// 调试：滚轮缩放
+// 调试：滚轮缩放（不动 UI 控件区）
 stage.addEventListener('wheel', (e) => {
   if (captureMode || !overlay) return;
+  if (e.target.closest && e.target.closest('.sheet, .strip-wrap, .bottombar')) return;
   e.preventDefault();
   const rect = stage.getBoundingClientRect();
   const k = e.deltaY < 0 ? 1.08 : 1 / 1.08;
@@ -154,14 +169,16 @@ stage.addEventListener('wheel', (e) => {
 async function startCamera() {
   cameraReady = false;
   $('#btn-shot').disabled = true;
+  $('#btn-retry-camera').classList.add('hidden');
   try {
     await start({ facing: settings.position || 'rear', container: stage });
     cameraReady = true;
     $('#btn-shot').disabled = false;
     setCaptureMode(false);
   } catch (e) {
-    toast(e.message || '相机启动失败', 3200);
+    toast(e.message || '相机启动失败', 3600);
     $('#btn-shot').disabled = true;
+    $('#btn-retry-camera').classList.remove('hidden');
   }
 }
 
@@ -188,11 +205,14 @@ $('#btn-shot').addEventListener('click', async () => {
 });
 
 function showShot(data) {
+  lastShotData = data;
   const wrap = $('#shot-wrap');
   $('#shot-img').src = data;
   wrap.classList.add('show');
   $('#btn-shot').disabled = true;
-  $('#btn-save').onclick = () => downloadShot(data);
+  $('#last-shot').src = data;
+  $('#last-shot').classList.remove('hidden');
+  $('#last-shot-ico').classList.add('hidden');
 }
 
 function downloadShot(data) {
@@ -204,8 +224,13 @@ function downloadShot(data) {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  toast('已下载照片');
+  toast('已保存照片');
 }
+
+$('#btn-save').addEventListener('click', () => {
+  const src = $('#shot-img').src;
+  if (src) downloadShot(src);
+});
 
 $('#btn-reshoot').addEventListener('click', () => {
   $('#shot-wrap').classList.remove('show');
@@ -213,6 +238,11 @@ $('#btn-reshoot').addEventListener('click', () => {
   $('#btn-shot').disabled = !cameraReady;
   setCaptureMode(false);
   if (overlay) paintLineart();
+});
+
+$('#btn-save-last').addEventListener('click', () => {
+  if (lastShotData) showShot(lastShotData);
+  else toast('还没有拍照片');
 });
 
 $('#btn-flip').addEventListener('click', async () => {
@@ -231,14 +261,17 @@ function openAdjust(open) {
 }
 
 $('#btn-adjust').addEventListener('click', () => {
-  if (!overlay) { toast('请先选择一张线稿'); return; }
+  if (!overlay) { toast('请先选一张线稿'); return; }
   openAdjust(true);
 });
 $('#adjust-close').addEventListener('click', () => openAdjust(false));
 $('#adjust-mask').addEventListener('click', () => openAdjust(false));
 
 $('#opacity').addEventListener('input', (e) => {
-  settings = saveSettings({ opacity: Number(e.target.value) / 100 });
+  const v = Number(e.target.value);
+  const valEl = $('#opacity-val');
+  if (valEl) valEl.textContent = v + '%';
+  settings = saveSettings({ opacity: v / 100 });
   if (overlay) paintLineart();
 });
 
@@ -255,7 +288,37 @@ $('#btn-reset').addEventListener('click', () => {
   toast('已恢复默认构图');
 });
 
-/* ---------- 线稿选择面板 ---------- */
+/* ---------- 底部缩略条 ---------- */
+function renderStrip() {
+  const strip = $('#strip');
+  if (!strip) return;
+  strip.innerHTML = '';
+  const all = [...presets, ...samples];
+  all.forEach((p) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'strip-item' + (p.id === currentPresetId ? ' active' : '');
+    b.title = p.name;
+    const img = document.createElement('img');
+    img.src = p.src;
+    img.alt = p.name;
+    img.draggable = false;
+    b.appendChild(img);
+    b.addEventListener('click', () => {
+      const fromUser = presets.some((x) => x.id === p.id);
+      loadPreset(p, fromUser);
+      toast(p.name);
+    });
+    strip.appendChild(b);
+  });
+}
+
+chipEl.addEventListener('click', () => {
+  renderPresets();
+  openSheet(true);
+});
+
+/* ---------- 线稿库面板 ---------- */
 function openSheet(open) {
   $('#sheet').classList.toggle('open', open);
 }
@@ -266,23 +329,25 @@ function renderPresets() {
 
   const appendCard = (p, removable) => {
     const card = document.createElement('div');
-    card.className = 'preset';
+    card.className = 'preset' + (p.id === currentPresetId ? ' active' : '');
     const thumb = document.createElement('img');
     thumb.src = p.src;
     thumb.alt = p.name;
     thumb.loading = 'lazy';
+    thumb.draggable = false;
     const name = document.createElement('span');
     name.textContent = p.name;
     card.append(thumb, name);
     if (removable) {
       const del = document.createElement('button');
       del.className = 'preset-del';
+      del.type = 'button';
       del.setAttribute('aria-label', '删除线稿');
-      del.textContent = '×';
+      del.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
       del.addEventListener('click', (ev) => {
         ev.stopPropagation();
         presets = deletePreset(p.id);
-        if (overlay && overlay.src === p.src) clearOverlay();
+        if (overlay && currentPresetId === p.id) clearOverlay();
         renderPresets();
       });
       card.appendChild(del);
@@ -356,10 +421,11 @@ $('#file-input').addEventListener('change', async (e) => {
 async function init() {
   measure();
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
   }
-  // 恢复透明度设置
+  // 恢复设置
   $('#opacity').value = Math.round(settings.opacity * 100);
+  $('#opacity-val').textContent = Math.round(settings.opacity * 100) + '%';
   $('#btn-invert').classList.toggle('on', settings.invert);
 
   // 载入内置示例，并恢复上次选中的用户线稿
@@ -370,11 +436,15 @@ async function init() {
   }
   const activeId = getActiveId();
   const active = presets.find((p) => p.id === activeId);
-  if (active) loadPreset(active, true);
+  if (active) {
+    loadPreset(active, true);
+  } else if (samples.length) {
+    // 首次打开：自动叠加第一张示例线稿，打开就能照着拍
+    loadPreset(samples[0], false);
+  }
+  if (!overlay) emptyEl.classList.add('show');
+  renderStrip();
 
-  emptyEl.classList.add('show');
-
-  // 自动尝试启动相机（失败时给出提示，用户可点「重试相机」）
   await startCamera();
 
   window.addEventListener('resize', relayout);
@@ -382,5 +452,10 @@ async function init() {
 }
 
 $('#btn-retry-camera').addEventListener('click', startCamera);
+
+$('#empty-pick').addEventListener('click', () => {
+  renderPresets();
+  openSheet(true);
+});
 
 init();

@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#0b0b0f">
+  <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="姿势相机">
-  <title>姿势相机 · 拍照姿势线稿叠加</title>
+  <title>姿势相机 · 拍照姿势对照</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <link rel="icon" href="./icons/icon-192.png">
@@ -17,81 +17,119 @@
   <div id="stage" class="stage">
     <img id="lineart" class="lineart" alt="姿势线稿" draggable="false">
 
+    <!-- 空状态 -->
     <div id="empty" class="empty">
-      <div class="empty-card">
-        <div class="empty-icon">✌</div>
-        <p class="empty-title">点下方「线稿」选一张姿势参考</p>
-        <p class="empty-sub">选好后，线稿会半透明地叠在取景画面上</p>
-      </div>
+      <button id="empty-pick" class="empty-card" type="button">
+        <span class="empty-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.2"/><path d="M12 8v7M12 15l-3 6M12 15l3 6M8 10l4 2 4-2"/></svg>
+        </span>
+        <span class="empty-title">选一张姿势线稿</span>
+        <span class="empty-sub">线稿会半透明地叠在取景画面上</span>
+      </button>
     </div>
 
     <div id="hint" class="hint" role="status"></div>
 
+    <!-- 顶部胶囊 -->
     <div class="topbar">
-      <button id="btn-retry-camera" class="ghost-btn" hidden>重试相机</button>
+      <button id="btn-retry-camera" class="pill hidden" type="button">重试相机</button>
+      <button id="btn-adjust" class="pill" type="button">调整</button>
     </div>
 
-    <div class="bottombar">
-      <button id="btn-presets" class="bar-btn">
-        <span class="bar-ico">▦</span>
+    <!-- 当前线稿名 -->
+    <button id="lineart-chip" class="lineart-chip hidden" type="button"></button>
+
+    <!-- 底部：线稿缩略条 -->
+    <div id="strip-wrap" class="strip-wrap">
+      <button id="btn-presets" class="strip-label" type="button" aria-label="打开线稿库">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
         <span>线稿</span>
       </button>
-      <button id="btn-adjust" class="bar-btn">
-        <span class="bar-ico">◐</span>
-        <span>调整</span>
+      <div id="strip" class="strip"></div>
+    </div>
+
+    <!-- 底部：快门 -->
+    <div class="bottombar">
+      <button id="btn-flip" class="round-btn" type="button" aria-label="切换前后镜头">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 13.6-5.7L20 8.5"/><path d="M20 4v4.5h-4.5"/><path d="M20 12a8 8 0 0 1-13.6 5.7L4 15.5"/><path d="M4 20v-4.5h4.5"/></svg>
       </button>
-      <button id="btn-shot" class="shutter" aria-label="拍照" disabled>
-        <span class="shutter-ring"></span>
+      <button id="btn-shot" class="shutter" type="button" aria-label="拍照" disabled>
+        <span class="shutter-core"></span>
       </button>
-      <button id="btn-flip" class="bar-btn">
-        <span class="bar-ico">⟲</span>
-        <span>翻转</span>
+      <button id="btn-save-last" class="thumb-btn" type="button" aria-label="查看最近拍的照片">
+        <img id="last-shot" alt="" hidden>
+        <svg id="last-shot-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 16l5-4 4 3 3-2 6 4"/><circle cx="8.5" cy="9.5" r="1.2"/></svg>
       </button>
     </div>
   </div>
 
-  <!-- 线稿选择面板 -->
+  <!-- 线稿库 -->
   <div id="sheet" class="sheet">
     <div id="sheet-mask" class="sheet-mask"></div>
-    <div class="sheet-panel">
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="线稿库">
+      <div class="sheet-grab"></div>
       <div class="sheet-head">
-        <h2>选择姿势线稿</h2>
-        <button id="sheet-close" class="close-btn" aria-label="关闭">×</button>
+        <h2>线稿库</h2>
+        <button id="sheet-close" class="close-btn" type="button" aria-label="关闭">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
       </div>
       <div id="preset-grid" class="preset-grid"></div>
       <div class="sheet-foot">
-        <button id="btn-add" class="primary-btn">＋ 从相册添加线稿</button>
+        <button id="btn-add" class="primary-btn" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg>
+          从相册添加线稿
+        </button>
         <input id="file-input" type="file" accept="image/*" hidden>
       </div>
     </div>
   </div>
 
   <!-- 调整面板 -->
-  <div id="adjust" class="adjust">
+  <div id="adjust" class="sheet adjust">
     <div id="adjust-mask" class="sheet-mask"></div>
-    <div class="adjust-panel">
+    <div class="sheet-panel sheet-panel-sm" role="dialog" aria-modal="true" aria-label="调整线稿">
+      <div class="sheet-grab"></div>
       <div class="sheet-head">
         <h2>调整线稿</h2>
-        <button id="adjust-close" class="close-btn" aria-label="关闭">×</button>
+        <button id="adjust-close" class="close-btn" type="button" aria-label="关闭">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
       </div>
-      <div class="slider-wrap">
-        <label for="opacity">透明度</label>
-        <input id="opacity" type="range" min="20" max="100" step="1" value="75">
+
+      <div class="slider-row">
+        <span class="slider-label">透明度</span>
+        <div class="slider-main">
+          <div class="slider-head"><span id="opacity-val">75%</span></div>
+          <input id="opacity" type="range" min="20" max="100" step="1" value="75">
+        </div>
       </div>
-      <div class="adjust-row">
-        <button id="btn-invert" class="toggle-btn">反色（深色线稿点亮色）</button>
-        <button id="btn-reset" class="toggle-btn">复位到手势默认</button>
+
+      <div class="chips-row">
+        <button id="btn-invert" class="chip-btn" type="button">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 4v16"/><path d="M12 4a8 8 0 0 1 0 16" fill="currentColor" stroke="none" opacity=".55"/></svg>
+          反色
+        </button>
+        <button id="btn-reset" class="chip-btn" type="button">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v4.5h4.5"/></svg>
+          复位
+        </button>
       </div>
-      <p class="adjust-tip">在取景画面上：双指缩放、单指拖动；两指旋转未支持</p>
+      <p class="adjust-tip">在取景画面上，单指拖动、双指缩放来对准人物位置</p>
     </div>
   </div>
 
-  <!-- 拍照结果 -->
+  <!-- 拍照预览 -->
   <div id="shot-wrap" class="shot-wrap">
+    <div class="shot-top">
+      <button id="btn-reshoot" class="pill" type="button">重拍</button>
+    </div>
     <img id="shot-img" alt="拍摄结果">
-    <div class="shot-actions">
-      <button id="btn-reshoot" class="ghost-btn">重拍</button>
-      <button id="btn-save" class="primary-btn">保存到相册/下载</button>
+    <div class="shot-bottom">
+      <button id="btn-save" class="primary-btn" type="button">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11M7 10l5 5 5-5M5 21h14"/></svg>
+        保存到相册
+      </button>
     </div>
   </div>
 

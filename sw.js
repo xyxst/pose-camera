@@ -1,6 +1,8 @@
 // Service Worker：缓存外壳资源，让已安装的 PWA 离线也能打开界面。
-// 策略：先网络后缓存（同源 GET），保证更新能第一时间拿到；失败时退回缓存。
-const CACHE = 'posecam-shell-v1';
+// 策略：
+// - 页面/JS/CSS/JSON 走「网络优先，成功就用最新并更新缓存」，避免部署新版后手机还拿到旧代码；
+// - 图片等静态资源走「缓存优先」，二次打开更快。
+const VERSION = 'posecam-shell-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -27,16 +29,18 @@ const ASSETS = [
   './icons/icon-512.png',
 ];
 
+const NETWORK_FIRST = /\.(html|js|css|json)$|\/$/i;
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(VERSION).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
@@ -47,13 +51,35 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  const networkFirst = NETWORK_FIRST.test(url.pathname);
+
+  if (networkFirst) {
+    event.respondWith(
+      fetch(req, { cache: 'no-store' })
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(VERSION).then((cache) => cache.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() =>
+          caches.match(req).then((hit) => hit || caches.match('./index.html'))
+        )
+    );
+    return;
+  }
+
   event.respondWith(
-    fetch(req)
-      .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
+    caches.match(req).then((hit) => {
+      if (hit) return hit;
+      return fetch(req).then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(VERSION).then((cache) => cache.put(req, copy)).catch(() => {});
+        }
         return res;
-      })
-      .catch(() => caches.match(req).then((hit) => hit || caches.match('./index.html')))
+      });
+    })
   );
 });
